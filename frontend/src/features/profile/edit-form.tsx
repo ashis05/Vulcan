@@ -89,7 +89,7 @@ export function EditProfileForm({ initial }: { initial: Profile }) {
   const effectivePace = preview?.effectivePaceKgWk ?? draft.paceKgWk;
   const delta = preview?.paceDeltaKcal ?? paceToKcalDelta(draft.paceKgWk);
   const deltaLabel = `${delta >= 0 ? '+' : '−'}${Math.abs(delta)} kcal`;
-  const capped = Math.abs(effectivePace - draft.paceKgWk) > 0.001;
+  const floored = preview != null && preview.tdee + preview.paceDeltaKcal < preview.targetKcal;
 
   const valid =
     draft.displayName.trim().length > 0 &&
@@ -219,8 +219,8 @@ export function EditProfileForm({ initial }: { initial: Profile }) {
               </Text>
             </View>
             <PaceSlider value={draft.paceKgWk} onChange={(paceKgWk) => patch({ paceKgWk })} />
-            {capped ? (
-              <Text style={styles.hint}>Capped at a safe rate for your bodyweight.</Text>
+            {floored ? (
+              <Text style={styles.hint}>Held at the minimum safe intake.</Text>
             ) : null}
           </View>
           {preview ? (

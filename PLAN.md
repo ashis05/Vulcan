@@ -178,7 +178,7 @@ Lives in `frontend/src/engine/`. No I/O, no framework imports — deterministic 
 | `units.ts` | kg↔lb, cm↔ft/in conversions | — |
 | `tdee.ts` | BMR | Mifflin-St Jeor — male: `10w + 6.25h − 5a + 5`; female: `10w + 6.25h − 5a − 161` · Katch-McArdle `370 + 21.6 × leanMass` when body-fat % is known |
 | | TDEE | BMR × activity multiplier (sedentary 1.2 / light 1.375 / moderate 1.55 / very 1.725) |
-| `targets.ts` | Calorie target | pace-based: TDEE + `pace_kg_wk × 7700 ÷ 7`; pace capped to ≤1% BW/wk (cut/recomp) · ≤0.5% BW/wk (bulk) and the delta capped at ±25% TDEE — floors: 1500 (M) / 1200 (F) kcal |
+| `targets.ts` | Calorie target | pace-based: TDEE + `pace_kg_wk × 7700 ÷ 7`; pace clamped to the goal's direction only (slider range −1.0…+0.5 kg/wk) — floors: 1500 (M) / 1200 (F) kcal |
 | | Macros | protein: cut 2.2 g/kg, else 1.8 g/kg · fat: 25% of kcal · carbs: remainder |
 | `steps.ts` | Step calorie bonus | `steps × weight_kg × 0.0005` — added on top of sedentary-baseline target |
 | | Trend adjustment | if 14-day weight trend contradicts goal (no loss on cut / no gain on bulk), adjust target ∓100 kcal · **Phase 3: adaptive TDEE** (see PHASE-3) |

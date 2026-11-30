@@ -59,6 +59,13 @@ Continuing the project from anywhere. This file is the session log and current-s
 
 ## Session log
 
+### 2026-11-30 · Session 41 — Remove % pace caps (kcal floor only)
+
+- User reported the goal-pace slider wouldn't push kcal/day lower ("Capped at a safe rate for your bodyweight"). Root cause was **frontend engine**, not backend: `computeTargets` clamped pace to ≤1% BW/wk (cut) / ≤0.5% BW/wk (bulk) and the delta to ±25% TDEE, as PLAN.md §6 specified.
+- Decision (user): drop both % caps and keep the 1500 M / 1200 F kcal floor. `clampPaceKgWk(pace, goal)` now enforces direction only. Removed `maxPaceKgWk` + `MAX_*` constants. Slider range (−1.0…+0.5 kg/wk) is now the only magnitude bound.
+- UI hint in onboarding PaceStep + profile edit-form changed to "Held at the minimum safe intake." (shown only when the floor binds). PLAN.md §6 targets row updated.
+- Verification: `npm test` 72/72 · `tsc --noEmit` clean · `expo lint` clean.
+
 ### 2026-11-15 · Session 40 — README redesign, all phases closed, v1.0.0 release
 
 - README rebuilt around a generated animated header (`docs/readme/vulcan.svg` + `vulcan-mobile.svg` via `docs/readme/make_svg.py`) and a 29-screen prototype gallery (`docs/readme/shoot.cjs`). Header logo = the four-point app-icon star.
