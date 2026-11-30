@@ -259,7 +259,7 @@ export function PaceStep() {
   const effectivePace = preview?.effectivePaceKgWk ?? paceKgWk;
   const delta = preview?.paceDeltaKcal ?? paceToKcalDelta(paceKgWk);
   const deltaLabel = `${delta >= 0 ? '+' : '−'}${Math.abs(delta)} kcal daily`;
-  const capped = Math.abs(effectivePace - paceKgWk) > 0.001;
+  const floored = preview != null && preview.tdee + preview.paceDeltaKcal < preview.targetKcal;
 
   return (
     <StepShell kick="Direction" title="How fast?" subtitle="Pick your weekly rate. Targets update live.">
@@ -268,7 +268,7 @@ export function PaceStep() {
         <Text style={styles.rateLabel}>Rate</Text>
         <Text style={styles.rateValue}>{effectivePace.toFixed(2)} kg/wk · {deltaLabel}</Text>
       </View>
-      {capped ? <Text style={styles.hint}>Capped at a safe rate for your bodyweight.</Text> : null}
+      {floored ? <Text style={styles.hint}>Held at the minimum safe intake.</Text> : null}
       {preview ? (
         <View style={styles.previewCard}>
           <Text style={styles.previewKcal}>≈ {preview.targetKcal.toLocaleString()} kcal</Text>

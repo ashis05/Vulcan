@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   KCAL_FLOOR,
-  MAX_PACE_DELTA_TDEE_PCT,
   adaptiveTdee,
   clampPaceKgWk,
   computeTargets,
-  maxPaceKgWk,
   paceToKcalDelta,
   DEFAULT_PACE_KG_WK,
 } from '../targets';
@@ -118,41 +116,31 @@ describe('paceToKcalDelta', () => {
   });
 });
 
-describe('maxPaceKgWk', () => {
-  it('scales the safe rate to bodyweight', () => {
-    expect(maxPaceKgWk(80, 'cut')).toBe(0.8); // 1% BW
-    expect(maxPaceKgWk(80, 'recomp')).toBe(0.8);
-    expect(maxPaceKgWk(80, 'bulk')).toBe(0.4); // 0.5% BW
-    expect(maxPaceKgWk(80, 'maintain')).toBe(0);
-  });
-});
-
 describe('clampPaceKgWk', () => {
-  it('caps magnitude to the bodyweight rate', () => {
-    expect(clampPaceKgWk(-2, 80, 'cut')).toBe(-0.8);
-    expect(clampPaceKgWk(2, 80, 'bulk')).toBe(0.4);
+  it('does not cap magnitude by bodyweight', () => {
+    expect(clampPaceKgWk(-1, 'cut')).toBe(-1);
+    expect(clampPaceKgWk(0.5, 'bulk')).toBe(0.5);
   });
 
   it('enforces the goal direction', () => {
-    expect(clampPaceKgWk(0.5, 80, 'cut')).toBe(0);
-    expect(clampPaceKgWk(-0.2, 80, 'bulk')).toBe(0);
-    expect(clampPaceKgWk(-0.5, 80, 'maintain')).toBe(0);
+    expect(clampPaceKgWk(0.5, 'cut')).toBe(0);
+    expect(clampPaceKgWk(-0.2, 'bulk')).toBe(0);
+    expect(clampPaceKgWk(-0.5, 'maintain')).toBe(0);
   });
 });
 
-describe('safety caps', () => {
-  it('caps the pace delta at ±25% of TDEE', () => {
+describe('pace limits', () => {
+  it('applies the full pace delta with no TDEE-share cap', () => {
     const t = computeTargets({ ...base, paceKgWk: -1 });
-    const cap = Math.round(t.tdee * MAX_PACE_DELTA_TDEE_PCT);
-    expect(t.effectivePaceKgWk).toBe(-0.8); // rate-clamped from −1
-    expect(t.paceDeltaKcal).toBe(-cap); // then TDEE-capped (−880 → −690)
-    expect(t.targetKcal).toBe(t.tdee - cap);
+    expect(t.effectivePaceKgWk).toBe(-1);
+    expect(t.paceDeltaKcal).toBe(-1100);
+    expect(t.targetKcal).toBe(t.tdee - 1100); // 2759 − 1100 = 1659, above the floor
   });
 
-  it('leaves safe paces untouched (default cut)', () => {
-    const t = computeTargets({ ...base, paceKgWk: DEFAULT_PACE_KG_WK.cut });
-    expect(t.effectivePaceKgWk).toBe(DEFAULT_PACE_KG_WK.cut);
-    expect(t.paceDeltaKcal).toBe(-550);
+  it('only the kcal floor limits an aggressive cut', () => {
+    const t = computeTargets({ ...base, weightKg: 60, activityLevel: 'sedentary', paceKgWk: -1 });
+    expect(t.paceDeltaKcal).toBe(-1100);
+    expect(t.targetKcal).toBe(KCAL_FLOOR.male);
   });
 });
 
@@ -184,10 +172,9 @@ describe('tdeeOverride (adaptive maintenance)', () => {
     expect(computeTargets({ ...base, tdeeOverride: -100 }).tdee).toBe(2759);
   });
 
-  it('still caps the pace delta at ±25% of the adaptive maintenance', () => {
+  it('still applies the kcal floor to the adaptive maintenance', () => {
     const t = computeTargets({ ...base, paceKgWk: -1, tdeeOverride: 2200 });
-    const cap = Math.round(2200 * MAX_PACE_DELTA_TDEE_PCT);
-    expect(t.targetKcal).toBe(2200 - cap);
+    expect(t.targetKcal).toBe(KCAL_FLOOR.male); // 2200 − 1100 = 1100 → 1500
   });
 });
 
