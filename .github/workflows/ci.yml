@@ -42,7 +42,7 @@ jobs:
       # Client-safe placeholders so module-level env checks resolve in CI.
       EXPO_PUBLIC_SUPABASE_URL: https://ci.supabase.co
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
-      EXPO_PUBLIC_API_URL: https://api-vulcan.ashiswadhwani.in
+      EXPO_PUBLIC_API_URL: https://api.example.com
       EXPO_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v4

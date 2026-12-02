@@ -40,9 +40,9 @@ Rendered from the navigable HTML prototype in [`frontend/Design/screens/`](front
 
 </details>
 
-## Download
+## Run your own
 
-Grab the Android APK from the [latest release](https://github.com/ashis05/Vulcan/releases/latest). Allow installs from unknown sources when Android asks.
+Vulcan is open source, and contributions are welcome. There is no public APK: the app needs a backend, and each install runs its own. You bring a free Supabase project and a Gemini API key, run the FastAPI backend locally or deploy it with the guides in [`deployment/`](deployment/), then build the app with your own `.env`. Start with the [environment setup](#1-environment-setup) below.
 
 > Read [`frontend/Design/DESIGN.md`](frontend/Design/DESIGN.md) before touching any UI. [`PLAN.md`](PLAN.md) is the source of truth; build phases live in [`phases/`](phases/).
 
@@ -246,7 +246,7 @@ with EAS and shipped on an internal track. Full runbook:
 
 - `deployment/terraform/` — Terraform: VPC, EC2, Elastic IP
 - `deployment/01-aws-ec2.md` — provision the instance with Terraform
-- `deployment/02-cloudflare-tunnel.md` — tunnel + `api-vulcan.ashiswadhwani.in`
+- `deployment/02-cloudflare-tunnel.md` — tunnel + `api.example.com`
 - `deployment/03-backend-deploy.md` — server `.env`, compose, rsync/CI deploy
 - `deployment/04-frontend-eas.md` — EAS project, env vars, build
 - `deployment/05-github-actions.md` — CI checks + manual deploy workflows

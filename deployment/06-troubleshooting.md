@@ -2,7 +2,7 @@
 
 ## The app can't reach the API
 
-- `curl -s https://api-vulcan.ashiswadhwani.in/health` — if this fails, the problem is
+- `curl -s https://api.example.com/health` — if this fails, the problem is
   server-side, not the app.
 - On the instance: `docker compose --env-file .env -f deploy/docker-compose.yml ps` — both `api`
   and `cf-tunnel` should be `Up`/`healthy`.

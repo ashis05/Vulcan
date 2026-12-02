@@ -24,7 +24,7 @@ reference them per profile via `"environment"` in `eas.json`.
 cd /d "D:\Personal Projects\Vulcan\frontend"
 eas env:set --name EXPO_PUBLIC_SUPABASE_URL      --value "https://<project-ref>.supabase.co" --environment preview      --visibility plaintext
 eas env:set --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "<anon-key>"                        --environment preview      --visibility plaintext
-eas env:set --name EXPO_PUBLIC_API_URL           --value "https://api-vulcan.ashiswadhwani.in" --environment preview    --visibility plaintext
+eas env:set --name EXPO_PUBLIC_API_URL           --value "https://api.example.com" --environment preview    --visibility plaintext
 eas env:set --name EXPO_PUBLIC_AI_QUOTA_ENABLED  --value "true"                              --environment preview      --visibility plaintext
 
 # repeat with --environment production for release builds

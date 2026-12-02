@@ -6,8 +6,8 @@ instance** (provisioned with **Terraform**), published to the internet through a
 to manage). The Android app is built with **EAS** and distributed on an internal
 track. CI/deploys run from **GitHub Actions**.
 
-- Public API hostname: **`api-vulcan.ashiswadhwani.in`**
-- AWS account: CLI profile **`vulcan-prod`** (account `905418101086`), region `ap-south-1`.
+- Public API hostname: **`api.example.com`**
+- AWS account: CLI profile **`vulcan-prod`** (account `<prod-account-id>`), region `ap-south-1`.
   The Terraform provider is pinned to it via `aws_profile` in `terraform.tfvars`.
 - Repo: `github.com/ashis05/Vulcan` (public)
 - EC2 path: `~/vulcan/backend` (source) + `~/vulcan/backend/deploy` (compose)
@@ -20,7 +20,7 @@ track. CI/deploys run from **GitHub Actions**.
 ```
 Android APK (EAS internal)
   ├─ supabase-js ─────────────────────────────► Supabase (hosted Postgres/RLS/Storage/Auth)
-  └─ https://api-vulcan.ashiswadhwani.in ─────► Cloudflare edge (TLS termination)
+  └─ https://api.example.com ─────► Cloudflare edge (TLS termination)
                                                      │  outbound-only tunnel (QUIC 7844)
       AWS EC2 (t4g.micro) ┌──────────────────────────┘
                           │  cf-tunnel (cloudflared) ──► api:8000 (uvicorn container)
@@ -69,8 +69,8 @@ EC2 instance after SSH (Ubuntu is Linux, so those are unavoidably bash). Start w
 - [ ] `terraform apply` complete; Elastic IP noted (`terraform output elastic_ip`)
 - [ ] Docker installed on the instance by `user_data`; `~/vulcan/backend` created
 - [ ] `backend/.env` written on the instance (secrets, never committed)
-- [ ] Cloudflare tunnel created; `api-vulcan.ashiswadhwani.in` → `http://api:8000`
-- [ ] `https://api-vulcan.ashiswadhwani.in/health` returns `{"status":"ok"}`
+- [ ] Cloudflare tunnel created; `api.example.com` → `http://api:8000`
+- [ ] `https://api.example.com/health` returns `{"status":"ok"}`
 - [ ] Expo account + `eas init` (adds `extra.eas.projectId` to `app.json`)
 - [ ] EAS environment variables set (`EXPO_PUBLIC_*` per environment)
 - [ ] Supabase Auth redirect allowlist includes `vulcan://`

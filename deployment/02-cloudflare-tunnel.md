@@ -2,7 +2,7 @@
 
 The tunnel exposes the API **without opening any inbound ports**. `cloudflared` dials
 **out** to Cloudflare's edge; Cloudflare terminates TLS and forwards
-`https://api-vulcan.ashiswadhwani.in` to `http://api:8000` on the EC2 instance's Docker
+`https://api.example.com` to `http://api:8000` on the EC2 instance's Docker
 network.
 
 This runbook uses a **locally-managed** tunnel: a `config.yml` + credentials JSON live on
@@ -11,13 +11,13 @@ The DNS **CNAME is created by the CLI** (`cloudflared tunnel route dns`), and th
 service mapping lives in `config.yml`.
 
 ```
-Browser ──► https://api-vulcan.ashiswadhwani.in
+Browser ──► https://api.example.com
         ──► Cloudflare edge (TLS termination)
         ──► outbound-only tunnel (QUIC 7844)
         ──► cf-tunnel container (cloudflared, config.yml) ──► http://api:8000
 ```
 
-Prerequisite: **`ashiswadhwani.in` is an active zone on Cloudflare** (Networking → your
+Prerequisite: **`example.com` is an active zone on Cloudflare** (Networking → your
 domain shows "Active"). Do **not** use a quick `trycloudflare.com` tunnel — its URL changes
 on every restart and can't be baked into the app.
 
@@ -44,7 +44,7 @@ cloudflared tunnel login
 ```
 
 It prints a URL like `https://dash.cloudflare.com/argotunnel?callback=...`. **Copy that URL
-and open it in a browser on any machine**, log in, and select the `ashiswadhwani.in` zone →
+and open it in a browser on any machine**, log in, and select the `example.com` zone →
 Authorize. The waiting CLI then downloads `~/.cloudflared/cert.pem`.
 
 Create the tunnel and note the **UUID** it prints:
@@ -59,10 +59,10 @@ This writes `~/.cloudflared/<UUID>.json` (the tunnel credentials).
 ## 2.3 Create the DNS CNAME
 
 ```bash
-cloudflared tunnel route dns vulcan-api api-vulcan.ashiswadhwani.in
+cloudflared tunnel route dns vulcan-api api.example.com
 ```
 
-This adds a **proxied CNAME** `api-vulcan.ashiswadhwani.in → <UUID>.cfargotunnel.com` to the
+This adds a **proxied CNAME** `api.example.com → <UUID>.cfargotunnel.com` to the
 zone. Confirm it under **DNS → Records** (Proxy status = Proxied).
 
 ## 2.4 Write `config.yml` (outside the source tree)
@@ -82,7 +82,7 @@ tunnel: 1a2b3c4d-....                       # the UUID from 2.2
 credentials-file: /etc/cloudflared/<UUID>.json   # in-container path (the host dir is mounted at /etc/cloudflared)
 
 ingress:
-  - hostname: api-vulcan.ashiswadhwani.in
+  - hostname: api.example.com
     service: http://api:8000
   - service: http_status:404
 ```
@@ -137,7 +137,7 @@ docker compose --env-file .env -f deploy/docker-compose.yml logs cf-tunnel
 Look for `Registered tunnel connection` in the `cf-tunnel` logs, then:
 
 ```bash
-curl -s https://api-vulcan.ashiswadhwani.in/health
+curl -s https://api.example.com/health
 # {"status":"ok"}
 ```
 

@@ -43,7 +43,7 @@ type %USERPROFILE%\.ssh\vulcan_deploy | clip
 1. Actions → **Deploy Backend** → Run workflow → branch **`master`** → Run.
 2. It rsyncs `backend/` (excluding `.venv`, caches, `.env`, `tests`, `scripts`; the instance's
    `.env` is preserved) and rebuilds/restarts the containers.
-3. On completion, confirm `https://api-vulcan.ashiswadhwani.in/health`.
+3. On completion, confirm `https://api.example.com/health`.
 
 Frontend: Actions → **Build Frontend (EAS)** → Run workflow → pick `preview`/`production`.
 The run log prints the EAS build URL and, on success, the artifact link.

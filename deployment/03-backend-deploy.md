@@ -14,7 +14,7 @@ nano ~/vulcan/backend/.env
 
 ```dotenv
 SUPABASE_URL=https://<project-ref>.supabase.co
-ALLOWED_ORIGINS=https://api-vulcan.ashiswadhwani.in
+ALLOWED_ORIGINS=https://api.example.com
 # Session-pooler URI — required at runtime (see notes). Same value as local backend/.env.
 DATABASE_URL=postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:5432/postgres
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
@@ -63,7 +63,7 @@ docker compose --env-file .env -f deploy/docker-compose.yml ps
 docker compose --env-file .env -f deploy/docker-compose.yml logs -f api
 ```
 
-Verify: `curl -s https://api-vulcan.ashiswadhwani.in/health` → `{"status":"ok"}`.
+Verify: `curl -s https://api.example.com/health` → `{"status":"ok"}`.
 
 ## 3.3 Updating
 

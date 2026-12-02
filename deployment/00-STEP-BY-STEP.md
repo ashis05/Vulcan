@@ -1,7 +1,7 @@
 # 0. Deploy VULCAN from scratch — step by step
 
 A complete, copy-paste runbook: from an empty AWS account to a live API at
-`https://api-vulcan.ashiswadhwani.in` and an installable Android APK.
+`https://api.example.com` and an installable Android APK.
 
 Follow the steps in order. Each step ends with a **checkpoint** — confirm it before
 moving on. Deep detail for any step lives in the sibling docs (`01`–`06`), linked inline.
@@ -25,10 +25,10 @@ There are **two machines**, and each uses different commands:
 
 | Thing | Value |
 |---|---|
-| AWS account (CLI profile) | `vulcan-prod` — account `905418101086` |
+| AWS account (CLI profile) | `vulcan-prod` — account `<prod-account-id>` |
 | AWS region | `ap-south-1` (Mumbai) |
 | Instance | `t4g.micro` (arm64, 1 GB + 2 GB swap) |
-| Public hostname | `api-vulcan.ashiswadhwani.in` (Cloudflare zone `ashiswadhwani.in`) |
+| Public hostname | `api.example.com` (Cloudflare zone `example.com`) |
 | Repo | `github.com/ashis05/Vulcan` (`master` is the deploy branch) |
 | Cost | ~$9/mo (EC2 + EBS + IPv4); Cloudflare/EAS/Supabase/Gemini stay free |
 
@@ -42,7 +42,7 @@ Have these ready before you start:
 - [ ] **Terraform** ≥ 1.6 — `terraform -version`.
 - [ ] **OpenSSH client** — `ssh -V` (bundled with Windows 10+).
 - [ ] **`tar`** — `tar --version` (bundled with Windows 10 1803+; used for the first deploy).
-- [ ] **Cloudflare** — `ashiswadhwani.in` is a zone, nameservers delegated (status "Active").
+- [ ] **Cloudflare** — `example.com` is a zone, nameservers delegated (status "Active").
 - [ ] **Supabase** — project created; you have the project URL, the **service-role** key,
       and the **anon** key.
 - [ ] **Gemini** — API key from Google AI Studio.
@@ -68,7 +68,7 @@ set AWS_PROFILE=vulcan-prod
 aws sts get-caller-identity
 ```
 
-**Checkpoint:** `"Account": "905418101086"`. If you see `111491018377`, you are on the
+**Checkpoint:** `"Account": "<prod-account-id>"`. If you see `<other-account-id>`, you are on the
 old `default` account — stop and re-check your profile.
 
 ---
@@ -76,7 +76,7 @@ old `default` account — stop and re-check your profile.
 ## Step 2 — Clean up the old `default`-account leftovers (one-time)
 
 An earlier partial run created a VPC and an **unattached Elastic IP** in the `default`
-account (`111491018377`). Idle EIPs are billed, so destroy them. This only affects the
+account (`<other-account-id>`). Idle EIPs are billed, so destroy them. This only affects the
 old account; skip if you never ran `apply` there.
 
 ```cmd
@@ -86,7 +86,7 @@ terraform destroy -var="aws_profile=default"
 ```
 
 Type `yes` at the prompt. This removes the `vulcan-vpc`, subnet, IGW, route table,
-security group, and releases the EIP `52.66.33.11`.
+security group, and releases the EIP `<old-elastic-ip>`.
 
 Then reset the local state so we start clean in `vulcan-prod`:
 
@@ -100,7 +100,7 @@ Verify the old account is empty (optional):
 aws ec2 describe-addresses --profile default --region ap-south-1 --query "Addresses[].PublicIp" --output text
 ```
 
-**Checkpoint:** no `52.66.33.11` listed.
+**Checkpoint:** no `<old-elastic-ip>` listed.
 
 ---
 
@@ -217,14 +217,14 @@ echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudf
   | sudo tee /etc/apt/sources.list.d/cloudflared.list
 sudo apt-get update && sudo apt-get install -y cloudflared
 
-# log in: open the printed URL in a browser (on your PC), pick the ashiswadhwani.in zone
+# log in: open the printed URL in a browser (on your PC), pick the example.com zone
 cloudflared tunnel login
 
 # create the tunnel — note the UUID it prints
 cloudflared tunnel create vulcan-api
 
-# create the proxied CNAME api-vulcan.ashiswadhwani.in -> <UUID>.cfargotunnel.com
-cloudflared tunnel route dns vulcan-api api-vulcan.ashiswadhwani.in
+# create the proxied CNAME api.example.com -> <UUID>.cfargotunnel.com
+cloudflared tunnel route dns vulcan-api api.example.com
 
 # config + credentials OUTSIDE backend/ (the deploy uses --delete)
 mkdir -p ~/vulcan/cloudflared
@@ -238,7 +238,7 @@ nano ~/vulcan/cloudflared/config.yml
 tunnel: <UUID>
 credentials-file: /etc/cloudflared/<UUID>.json
 ingress:
-  - hostname: api-vulcan.ashiswadhwani.in
+  - hostname: api.example.com
     service: http://api:8000
   - service: http_status:404
 ```
@@ -266,7 +266,7 @@ Paste (fill the `<...>` values):
 
 ```dotenv
 SUPABASE_URL=https://<project-ref>.supabase.co
-ALLOWED_ORIGINS=https://api-vulcan.ashiswadhwani.in
+ALLOWED_ORIGINS=https://api.example.com
 # Session-pooler URI — required (see note below). Same value as local backend/.env.
 DATABASE_URL=postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:5432/postgres
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
@@ -321,7 +321,7 @@ Both `api` and `cf-tunnel` should be **Up** (api `healthy`).
 **Checkpoint (`LOCAL`):**
 
 ```cmd
-curl -s https://api-vulcan.ashiswadhwani.in/health
+curl -s https://api.example.com/health
 ```
 
 `{"status":"ok"}`. If it 502s, see [06-troubleshooting.md](06-troubleshooting.md).
@@ -358,7 +358,7 @@ your local `frontend/.env`):
 ```cmd
 eas env:set --name EXPO_PUBLIC_SUPABASE_URL      --value "https://<project-ref>.supabase.co"    --environment preview --visibility plaintext
 eas env:set --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "<anon-key>"                            --environment preview --visibility plaintext
-eas env:set --name EXPO_PUBLIC_API_URL           --value "https://api-vulcan.ashiswadhwani.in"  --environment preview --visibility plaintext
+eas env:set --name EXPO_PUBLIC_API_URL           --value "https://api.example.com"  --environment preview --visibility plaintext
 eas env:set --name EXPO_PUBLIC_AI_QUOTA_ENABLED  --value "true"                                  --environment preview --visibility plaintext
 ```
 
@@ -447,7 +447,7 @@ is lost (you'll re-create `~/vulcan/backend/.env` on any replacement host).
 | Provision | LOCAL | `cd /d "D:\Personal Projects\Vulcan\deployment\terraform" && terraform apply` |
 | SSH | LOCAL | `ssh -i %USERPROFILE%\.ssh\vulcan_deploy ubuntu@<EIP>` |
 | Logs | SERVER | `cd ~/vulcan/backend && docker compose --env-file .env -f deploy/docker-compose.yml logs -f api` |
-| Health | LOCAL | `curl -s https://api-vulcan.ashiswadhwani.in/health` |
+| Health | LOCAL | `curl -s https://api.example.com/health` |
 | Teardown | LOCAL | `cd /d "D:\Personal Projects\Vulcan\deployment\terraform" && terraform destroy` |
 
 Next: [01-aws-ec2.md](01-aws-ec2.md) for provisioning detail ·
