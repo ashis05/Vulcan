@@ -4,6 +4,7 @@ SQL function) plus windowed "once per N days" checks for program/physique.
 The quota day (and reset) follows Gemini's free-tier boundary: midnight Pacific.
 """
 
+import logging
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -13,6 +14,7 @@ from app.core.config import settings
 from app.db import create_db_engine
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
+logger = logging.getLogger("vulcan.quotas")
 
 # Sentinel for a disabled quota: high enough that no real usage reaches it.
 UNLIMITED = 2_147_483_647
@@ -29,6 +31,30 @@ def increment_usage(user_id: str, feature: str, limit: int) -> bool:
             {"user_id": user_id, "feature": feature, "limit": limit},
         ).scalar()
     return bool(allowed)
+
+
+def release_usage(user_id: str, feature: str, usage_day: date) -> None:
+    """Give back one daily use after a failed call, so a failure never costs a turn.
+
+    `usage_day` is the Pacific date captured before `increment_usage`, so a call that
+    straddles midnight refunds the day it was charged to. Never goes below zero.
+    Best-effort: a refund failure is logged and must not mask the original error.
+    """
+    try:
+        engine = create_db_engine()
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    update public.ai_usage
+                    set count = greatest(count - 1, 0), updated_at = now()
+                    where user_id = cast(:u as uuid) and feature = :f and usage_date = :d
+                    """
+                ),
+                {"u": user_id, "f": feature, "d": usage_day},
+            )
+    except Exception:  # noqa: BLE001
+        logger.warning("quota refund failed for %s/%s", user_id, feature, exc_info=True)
 
 
 def quota_resets_at(now: datetime | None = None) -> str:

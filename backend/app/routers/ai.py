@@ -51,6 +51,7 @@ async def analyze_food(
             detail="Photo path does not belong to this user.",
         )
 
+    usage_day = quotas.pacific_today()
     if not quotas.increment_usage(user_id, FOOD_FEATURE, settings.quota_food_per_day):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -63,37 +64,42 @@ async def analyze_food(
         )
 
     started = time.monotonic()
+    # A failed call (bad photo, Gemini down, storage error) gives the turn back.
     try:
-        image, mime = await supabase_admin.download_food_photo(payload.photo_path)
-        analysis = await gemini.analyze_food_image(image, mime, payload.hint)
-    except gemini.GeminiRefusal as exc:
-        latency = int((time.monotonic() - started) * 1000)
-        ai_log.log_call(user_id, FOOD_FEATURE, "refused", latency_ms=latency, error=str(exc))
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, REFUSAL_MESSAGE) from exc
-    except gemini.GeminiRateLimited as exc:
-        latency = int((time.monotonic() - started) * 1000)
-        ai_log.log_call(user_id, FOOD_FEATURE, "error", latency_ms=latency, error=str(exc))
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail={"error": "rate_limited", "resets_at": quotas.quota_resets_at()},
-            headers={"Retry-After": "60"},
-        ) from exc
-    except gemini.GeminiUnavailable as exc:
-        latency = int((time.monotonic() - started) * 1000)
-        ai_log.log_call(user_id, FOOD_FEATURE, "error", latency_ms=latency, error=str(exc))
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"error": "ai_busy", "resets_at": quotas.quota_resets_at()},
-            headers={"Retry-After": "15"},
-        ) from exc
-    except HTTPException:
+        try:
+            image, mime = await supabase_admin.download_food_photo(payload.photo_path)
+            analysis = await gemini.analyze_food_image(image, mime, payload.hint)
+        except gemini.GeminiRefusal as exc:
+            latency = int((time.monotonic() - started) * 1000)
+            ai_log.log_call(user_id, FOOD_FEATURE, "refused", latency_ms=latency, error=str(exc))
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, REFUSAL_MESSAGE) from exc
+        except gemini.GeminiRateLimited as exc:
+            latency = int((time.monotonic() - started) * 1000)
+            ai_log.log_call(user_id, FOOD_FEATURE, "error", latency_ms=latency, error=str(exc))
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={"error": "rate_limited", "resets_at": quotas.quota_resets_at()},
+                headers={"Retry-After": "60"},
+            ) from exc
+        except gemini.GeminiUnavailable as exc:
+            latency = int((time.monotonic() - started) * 1000)
+            ai_log.log_call(user_id, FOOD_FEATURE, "error", latency_ms=latency, error=str(exc))
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"error": "ai_busy", "resets_at": quotas.quota_resets_at()},
+                headers={"Retry-After": "15"},
+            ) from exc
+        except HTTPException:
+            raise
+        except Exception as exc:  # noqa: BLE001 — Gemini/parse/network all degrade the same way
+            latency = int((time.monotonic() - started) * 1000)
+            ai_log.log_call(user_id, FOOD_FEATURE, "error", latency_ms=latency, error=str(exc))
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY, "The estimate failed. Please retry."
+            ) from exc
+    except BaseException:
+        quotas.release_usage(user_id, FOOD_FEATURE, usage_day)
         raise
-    except Exception as exc:  # noqa: BLE001 — Gemini/parse/network all degrade the same way
-        latency = int((time.monotonic() - started) * 1000)
-        ai_log.log_call(user_id, FOOD_FEATURE, "error", latency_ms=latency, error=str(exc))
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, "The estimate failed. Please retry."
-        ) from exc
 
     latency = int((time.monotonic() - started) * 1000)
     ai_log.log_call(

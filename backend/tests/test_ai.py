@@ -30,6 +30,14 @@ def _clear_overrides():
     app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def releases(monkeypatch) -> list:
+    """Capture quota refunds instead of touching the database."""
+    calls: list = []
+    monkeypatch.setattr(quotas, "release_usage", lambda *a, **k: calls.append(a))
+    return calls
+
+
 def _auth():
     app.dependency_overrides[get_current_user] = lambda: USER_ID
 
@@ -123,6 +131,33 @@ def test_malformed_response_maps_to_502(monkeypatch):
 
     assert response.status_code == 502
     assert entries[0]["status"] == "error"
+
+
+def test_failed_scan_gives_the_turn_back(monkeypatch, releases):
+    _auth()
+    _stub_storage(monkeypatch)
+    monkeypatch.setattr(quotas, "increment_usage", lambda *a, **k: True)
+    _stub_gemini(monkeypatch, error=gemini.GeminiUnavailable("busy"))
+    _capture_log(monkeypatch)
+
+    response = client.post("/ai/analyze-food", json={"photo_path": f"{USER_ID}/meal.jpg"})
+
+    assert response.status_code == 503
+    assert len(releases) == 1
+    assert releases[0][:2] == (USER_ID, "food")
+
+
+def test_successful_scan_keeps_the_turn(monkeypatch, releases):
+    _auth()
+    _stub_storage(monkeypatch)
+    monkeypatch.setattr(quotas, "increment_usage", lambda *a, **k: True)
+    _stub_gemini(monkeypatch, result=gemini.FoodAnalysis(ESTIMATE, 1, 1))
+    _capture_log(monkeypatch)
+
+    response = client.post("/ai/analyze-food", json={"photo_path": f"{USER_ID}/meal.jpg"})
+
+    assert response.status_code == 200
+    assert releases == []
 
 
 def test_photo_path_must_belong_to_caller(monkeypatch):
