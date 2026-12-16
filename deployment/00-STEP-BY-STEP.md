@@ -276,6 +276,7 @@ QUOTA_ENABLED=true
 QUOTA_FOOD_PER_DAY=5
 QUOTA_PROGRAM_PER_DAYS=7
 QUOTA_PHYSIQUE_PER_DAYS=7
+GEMINI_DAILY_REQUEST_CAP=240
 ```
 
 Save, then lock it down:
@@ -395,14 +396,15 @@ Then, from `master`:
 
 ### Migrations (from your dev machine, against Supabase)
 
-The API has no direct DB connection, so migrations are a local step (`LOCAL`):
+Migrations aren't part of the deploy, so they're a local step (`LOCAL`), using the
+`DATABASE_URL` in your local `backend/.env`:
 
 ```cmd
 cd /d "D:\Personal Projects\Vulcan\backend"
 .\.venv\Scripts\python -m alembic upgrade head
 ```
 
-Current head: `0010_physique`.
+Current head: `0011_security_hardening`.
 
 ---
 

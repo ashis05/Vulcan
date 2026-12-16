@@ -65,7 +65,7 @@ Continuing the project from anywhere. This file is the session log and current-s
 - Quotas: weekly uses reserved atomically, non-refundable daily attempt caps, app-wide Gemini cap (`ai_global_usage`, `0011_security_hardening`).
 - Python deps hash-pinned (`requirements.in` → `requirements.txt` via `uv pip compile`); `cloudflared` and `eas-cli` pinned; Terraform: standard CPU credits, no default SSH CIDR.
 - Verified: pytest 82/82, Docker build, migration + quota concurrency on a local Postgres. **Apply `0011` before deploying.**
-- Known issue: `alembic upgrade head` on an empty database fails at `0003_exercise_media` (duplicate `media_url`).
+- Known issue (fixed later): `alembic upgrade head` on an empty database failed at `0003_exercise_media` (duplicate `media_url`); `0003` now skips the column when `0002` already created it, and CI migrates a fresh Postgres.
 
 ### 2026-11-30 · Session 41 — Remove % pace caps (kcal floor only)
 

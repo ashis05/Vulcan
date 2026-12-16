@@ -48,7 +48,12 @@ _INSERT = sa.text(
 
 
 def upgrade() -> None:
-    op.add_column("exercises", sa.Column("media_url", sa.Text(), nullable=True), schema="public")
+    # `0002` creates `exercises` from live SQLModel metadata, which already has
+    # `media_url` on a fresh database. Only databases created before this column
+    # existed need it added here.
+    columns = {c["name"] for c in sa.inspect(op.get_bind()).get_columns("exercises", schema="public")}
+    if "media_url" not in columns:
+        op.add_column("exercises", sa.Column("media_url", sa.Text(), nullable=True), schema="public")
 
     bind = op.get_bind()
 

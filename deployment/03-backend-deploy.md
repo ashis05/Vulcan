@@ -74,7 +74,7 @@ compose project is named and `restart: unless-stopped`, only changed containers 
 
 ## 3.4 Migrations
 
-Migrations are **not** part of the deploy — the API doesn't use a direct DB connection. Run
+Migrations are **not** part of the deploy. Run
 them from your dev machine against Supabase (session pooler URI in `backend/.env` locally):
 
 ```cmd

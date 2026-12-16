@@ -100,9 +100,18 @@ ipconfig | findstr /i "IPv4"
 
 ### Backend — `backend/.env`
 
-Copy `backend/.env.example` → `backend/.env` and fill in `SUPABASE_URL` (and `ALLOWED_ORIGINS=*` for dev).
+Copy `backend/.env.example` → `backend/.env` and fill in:
 
-> `.env` files are gitignored — never commit them. Secrets (service-role key, Gemini key) are Phase 4+.
+```
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+ALLOWED_ORIGINS=*                       # dev only
+# Supabase → Connect → Session pooler URI. Needed for migrations and the AI/food routes.
+DATABASE_URL=postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key>   # AI routes (photo storage)
+GEMINI_API_KEY=<gemini-api-key>                # AI routes
+```
+
+> `.env` files are gitignored — never commit them.
 
 ---
 
@@ -114,6 +123,16 @@ Copy `backend/.env.example` → `backend/.env` and fill in `SUPABASE_URL` (and `
 cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt -r requirements-dev.txt
+```
+
+### Database schema (once, then after pulling new migrations)
+
+Creates every table, RLS policy, storage bucket and the seed catalogs in your Supabase project
+(uses `DATABASE_URL` from `backend/.env`):
+
+```powershell
+cd backend
+.\.venv\Scripts\python -m alembic upgrade head
 ```
 
 ### Frontend (once)
