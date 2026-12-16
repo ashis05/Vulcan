@@ -118,6 +118,12 @@ resource "aws_instance" "api" {
     delete_on_termination = true
   }
 
+  # "unlimited" (the T4g default) bills extra when a traffic flood pins the CPU;
+  # "standard" slows down instead.
+  credit_specification {
+    cpu_credits = "standard"
+  }
+
   # IMDSv2 only.
   metadata_options {
     http_endpoint = "enabled"

@@ -72,10 +72,9 @@ variable "ssh_public_key" {
 
 variable "ssh_allowed_cidrs" {
   description = <<-EOT
-    CIDRs allowed to reach port 22. Key-only auth, but 0.0.0.0/0 is the default so
-    GitHub Actions (dynamic runner IPs) can deploy. Tighten to your home IP plus
-    GitHub's published ranges for a locked-down setup.
+    CIDRs allowed to reach port 22, e.g. ["<your-ip>/32"]. No default on purpose:
+    0.0.0.0/0 exposes SSH to the whole internet. GitHub Actions runners have
+    dynamic IPs, so open it only for the length of a deploy, then close it.
   EOT
   type        = list(string)
-  default     = ["0.0.0.0/0"]
 }

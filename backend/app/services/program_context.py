@@ -8,6 +8,7 @@ DB-fetching wrapper. Strength math mirrors `frontend/src/engine/strength.ts`.
 
 from __future__ import annotations
 
+import math
 from datetime import date, datetime
 from typing import Any
 
@@ -67,7 +68,8 @@ def _profile_digest(profile: dict[str, Any]) -> dict[str, Any]:
         "injuries_note": profile.get("injuries_note"),
         "sex": profile.get("sex"),
         "age": age,
-        "weight_kg": _round(weight) if weight is not None else None,
+        # Postgres numerics can hold NaN, which is not valid JSON.
+        "weight_kg": _round(weight) if weight is not None and math.isfinite(weight) else None,
     }
 
 

@@ -59,6 +59,14 @@ Continuing the project from anywhere. This file is the session log and current-s
 
 ## Session log
 
+### 2026-12-07 · Session 42 — Backend hardening (`fix/security-hardening`)
+
+- Strict photo-path validation, request/photo size limits, search limits, anonymous tokens rejected.
+- Quotas: weekly uses reserved atomically, non-refundable daily attempt caps, app-wide Gemini cap (`ai_global_usage`, `0011_security_hardening`).
+- Python deps hash-pinned (`requirements.in` → `requirements.txt` via `uv pip compile`); `cloudflared` and `eas-cli` pinned; Terraform: standard CPU credits, no default SSH CIDR.
+- Verified: pytest 82/82, Docker build, migration + quota concurrency on a local Postgres. **Apply `0011` before deploying.**
+- Known issue: `alembic upgrade head` on an empty database fails at `0003_exercise_media` (duplicate `media_url`).
+
 ### 2026-11-30 · Session 41 — Remove % pace caps (kcal floor only)
 
 - User reported the goal-pace slider wouldn't push kcal/day lower ("Capped at a safe rate for your bodyweight"). Root cause was **frontend engine**, not backend: `computeTargets` clamped pace to ≤1% BW/wk (cut) / ≤0.5% BW/wk (bulk) and the delta to ±25% TDEE, as PLAN.md §6 specified.

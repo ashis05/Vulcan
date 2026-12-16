@@ -21,14 +21,6 @@ def test_window_resets_seven_days_after_last_use():
     assert window_resets_at(date(2026, 9, 25), 7) == "2026-10-02T07:00:00+00:00"
 
 
-def test_disabled_quota_allows_any_usage(monkeypatch):
-    monkeypatch.setattr(quotas.settings, "quota_enabled", False)
-    assert quotas.check_once_per_days("00000000-0000-0000-0000-000000000000", "program", 7) == (
-        True,
-        None,
-    )
-
-
 def test_disabled_quota_uses_unlimited_limit(monkeypatch):
     monkeypatch.setattr(quotas.settings, "quota_enabled", False)
     captured: dict[str, int] = {}
@@ -55,5 +47,3 @@ def test_disabled_quota_uses_unlimited_limit(monkeypatch):
     monkeypatch.setattr(quotas, "create_db_engine", lambda: FakeEngine())
     assert quotas.increment_usage("00000000-0000-0000-0000-000000000000", "food", 5) is True
     assert captured["limit"] == UNLIMITED
-
-

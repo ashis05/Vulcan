@@ -40,6 +40,6 @@ jobs:
       # EXPO_PUBLIC_* are inlined from the EAS environment selected by the
       # profile in eas.json (see deployment/04-frontend-eas.md), not from this CI env.
       - name: EAS build
-        run: npx --yes eas-cli build --platform android --profile ${{ inputs.profile }} --non-interactive
+        run: npx --yes eas-cli@27.11.0 build --platform android --profile ${{ inputs.profile }} --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

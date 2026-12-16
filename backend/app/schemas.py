@@ -4,7 +4,7 @@ These double as the Gemini `response_schema`, so field descriptions/constraints
 guide the model's structured output.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -20,7 +20,9 @@ class AnalyzeFoodRequest(BaseModel):
     photo_path: str = Field(
         description="Storage object path in the private `food-photos` bucket, `{user_id}/{uuid}.jpg`."
     )
-    hint: str | None = Field(default=None, description="Optional user note (e.g. 'grilled, no oil').")
+    hint: str | None = Field(
+        default=None, max_length=300, description="Optional user note (e.g. 'grilled, no oil')."
+    )
 
 
 class FoodSearchResult(BaseModel):
@@ -98,9 +100,11 @@ class ProgramPayload(BaseModel):
 class GenerateProgramRequest(BaseModel):
     """Request body for `POST /ai/generate-program`."""
 
-    notes: str | None = Field(default=None, description="Optional user guidance for this program.")
-    focus_areas: list[str] = Field(
-        default_factory=list, description="Areas to emphasize (e.g. from a physique analysis)."
+    notes: str | None = Field(
+        default=None, max_length=4000, description="Optional user guidance for this program."
+    )
+    focus_areas: list[Annotated[str, Field(max_length=300)]] = Field(
+        default_factory=list, max_length=20, description="Areas to emphasize (e.g. from a physique analysis)."
     )
 
 

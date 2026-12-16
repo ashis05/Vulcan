@@ -50,7 +50,7 @@ The run log prints the EAS build URL and, on success, the artifact link.
 
 ## 5.3 What CI checks
 
-- **Backend:** `pip install -r requirements.txt -r requirements-dev.txt` → `compileall` →
+- **Backend:** `pip install --require-hashes -r requirements-dev.txt` → `compileall` →
   `pytest -q`. `SUPABASE_URL` is set to a placeholder and `QUOTA_ENABLED=false`; all I/O is
   mocked, so no real secrets or DB are touched.
 - **Frontend:** `npm ci` → `npm run typecheck` (`tsc --noEmit`) → `npm run lint` (`expo lint`)

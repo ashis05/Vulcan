@@ -6,15 +6,26 @@ are proxied live (and are not persisted) so attribution stays simple.
 
 import re
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import text
 
 from app.core.auth import get_current_user
+from app.core.rate_limit import RateLimiter
 from app.db import create_db_engine
 from app.schemas import FoodSearchResult
 from app.services import openfoodfacts
 
 router = APIRouter(prefix="/foods", tags=["foods"])
+
+MAX_TOKENS = 8
+# The app debounces typing by 300 ms, so normal use stays well below this.
+search_limiter = RateLimiter(max_calls=60, window_seconds=60)
+
+
+def _escape_like(token: str) -> str:
+    """Match `%`, `_` and `\\` literally (backslash is Postgres's default LIKE escape)."""
+    return re.sub(r"([\\%_])", r"\\\1", token)
 
 
 def _build_local_match(query: str) -> tuple[str, dict[str, str]] | None:
@@ -24,11 +35,11 @@ def _build_local_match(query: str) -> tuple[str, dict[str, str]] | None:
     Returns (conditions, params), or None when there are no usable tokens. The
     column names are fixed; only the parameter count derives from the input.
     """
-    tokens = [token for token in re.split(r"\s+", query.lower().strip()) if token]
+    tokens = [token for token in re.split(r"\s+", query.lower().strip()) if token][:MAX_TOKENS]
     if not tokens:
         return None
     conditions = " and ".join(f"lower(name) like :p{i}" for i in range(len(tokens)))
-    params = {f"p{i}": f"%{token}%" for i, token in enumerate(tokens)}
+    params = {f"p{i}": f"%{_escape_like(token)}%" for i, token in enumerate(tokens)}
     return conditions, params
 
 
@@ -57,12 +68,18 @@ def _search_local(user_id: str, query: str, limit: int) -> list[dict]:
 
 @router.get("/search", response_model=list[FoodSearchResult])
 async def search_foods(
-    q: str = Query(min_length=2),
+    q: str = Query(min_length=2, max_length=80),
     limit: int = Query(default=12, ge=1, le=30),
     user_id: str = Depends(get_current_user),
 ) -> list[FoodSearchResult]:
+    if not search_limiter.allow(user_id):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many searches. Try again in a minute.",
+            headers={"Retry-After": "60"},
+        )
     query = q.strip()
-    local = _search_local(user_id, query, limit)
+    local = await run_in_threadpool(_search_local, user_id, query, limit)
     if len(local) >= limit:
         return local
 

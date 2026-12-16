@@ -11,6 +11,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
+from app.core import quotas
 from app.core.config import settings
 from app.schemas import FoodEstimate, PhysiqueAnalysis, ProgramPayload
 from app.services.prompts import (
@@ -42,6 +43,11 @@ class GeminiUnavailable(GeminiError):
 
 # Known-good free-tier vision model — used if GEMINI_MODEL is wrong/retired.
 FALLBACK_MODEL = "gemini-3.1-flash-lite"
+
+# Ceilings against runaway output; real responses are far smaller.
+IMAGE_MAX_OUTPUT_TOKENS = 4096
+PROGRAM_MAX_OUTPUT_TOKENS = 32768
+MAX_PROGRAM_PROMPT_CHARS = 40_000
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
@@ -78,6 +84,7 @@ async def _generate(client, model: str, image_bytes: bytes, mime_type: str, prom
             response_mime_type="application/json",
             response_schema=FoodEstimate,
             temperature=0.2,
+            max_output_tokens=IMAGE_MAX_OUTPUT_TOKENS,
         ),
     )
 
@@ -93,6 +100,7 @@ async def _generate_program_text(client, model: str, prompt: str):
             response_mime_type="application/json",
             response_schema=ProgramPayload,
             temperature=0.4,
+            max_output_tokens=PROGRAM_MAX_OUTPUT_TOKENS,
         ),
     )
 
@@ -110,6 +118,7 @@ async def _generate_physique_images(client, model: str, images: list[tuple[bytes
             response_mime_type="application/json",
             response_schema=PhysiqueAnalysis,
             temperature=0.2,
+            max_output_tokens=IMAGE_MAX_OUTPUT_TOKENS,
         ),
     )
 
@@ -119,6 +128,7 @@ async def _invoke_models(make_call):
 
     Retries transient failures (up to 3 attempts per model), skips a bad model
     name, and surfaces rate-limit / unavailable conditions as typed errors.
+    Every request, retries included, counts against the app-wide daily cap.
     """
     models = [settings.gemini_model]
     if settings.gemini_model != FALLBACK_MODEL:
@@ -130,6 +140,8 @@ async def _invoke_models(make_call):
     for model in models:
         # The free tier can return transient 503 "high demand" — retry with backoff.
         for attempt in range(3):
+            if not await asyncio.to_thread(quotas.claim_global_request):
+                raise GeminiRateLimited("App-wide daily Gemini cap reached.")
             try:
                 response = await make_call(model)
                 break
@@ -137,9 +149,13 @@ async def _invoke_models(make_call):
                 last_error = exc
                 if _is_model_not_found(exc):
                     break  # bad model name — don't retry it, try the next
-                if _status_code(exc) == 429:
+                code = _status_code(exc)
+                if code == 429:
                     # Rate/quota exhausted — retrying only burns more. Surface now.
                     raise GeminiRateLimited(str(exc)) from exc
+                if code is not None and 400 <= code < 500:
+                    # Bad input (e.g. a corrupt image) fails the same way every time.
+                    raise GeminiError(str(exc)) from exc
                 if attempt < 2:
                     await asyncio.sleep(1.0 * (attempt + 1))
         if response is not None:
@@ -243,6 +259,8 @@ async def generate_program(
     if notes:
         parts.append("User request (honor unless it conflicts with the hard constraints): " + notes)
     prompt = "\n".join(parts)
+    if len(prompt) > MAX_PROGRAM_PROMPT_CHARS:
+        raise GeminiError("Program prompt is too large.")
 
     async def _call(model: str):
         return await _generate_program_text(client, model, prompt)
