@@ -24,6 +24,7 @@ QUOTA_ENABLED=true
 QUOTA_FOOD_PER_DAY=5
 QUOTA_PROGRAM_PER_DAYS=7
 QUOTA_PHYSIQUE_PER_DAYS=7
+GEMINI_DAILY_REQUEST_CAP=240
 ```
 
 Guard it:
@@ -81,7 +82,7 @@ cd /d "D:\Personal Projects\Vulcan\backend"
 .\.venv\Scripts\python -m alembic upgrade head
 ```
 
-Current head: `0010_physique`. Never edit an applied revision — add a new one.
+Current head: `0011_security_hardening` (apply it **before** deploying the matching API code). Never edit an applied revision — add a new one.
 
 ## 3.5 Rebuild triggers
 

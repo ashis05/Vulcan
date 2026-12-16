@@ -13,6 +13,7 @@ scripts
 alembic
 alembic.ini
 deploy
+requirements*.in
 requirements-dev.txt
 .env
 .env.*

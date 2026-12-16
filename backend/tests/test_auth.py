@@ -107,3 +107,21 @@ async def test_es256_token_accepted(monkeypatch):
 
     user_id = await get_current_user(_creds(token))
     assert user_id == "user-ec"
+
+@pytest.mark.asyncio
+async def test_anonymous_user_rejected(mock_jwks):
+    now = datetime.datetime.now(datetime.timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": "anon-user",
+            "aud": "authenticated",
+            "exp": now + datetime.timedelta(hours=1),
+            "is_anonymous": True,
+        },
+        mock_jwks,
+        algorithm="RS256",
+        headers={"kid": KEY_ID},
+    )
+    with pytest.raises(HTTPException) as exc:
+        await get_current_user(_creds(token))
+    assert exc.value.status_code == 403

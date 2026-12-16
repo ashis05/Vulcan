@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +22,16 @@ class Settings(BaseSettings):
     quota_food_per_day: int = 5
     quota_program_per_days: int = 7
     quota_physique_per_days: int = 7
+
+    # Abuse guards. These always apply, even with QUOTA_ENABLED=false.
+    # Attempts are never refunded, so failing calls can't be repeated forever.
+    attempts_food_per_day: int = 10
+    attempts_program_per_day: int = 3
+    attempts_physique_per_day: int = 3
+    # Total Gemini requests per Pacific day across all users, retries included.
+    # Keep it just under the key's real daily limit (see AI Studio).
+    gemini_daily_request_cap: int = Field(default=240, ge=1)
+    max_request_body_bytes: int = 64 * 1024
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

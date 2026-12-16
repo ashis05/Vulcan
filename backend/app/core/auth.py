@@ -66,4 +66,11 @@ async def get_current_user(
             detail="Invalid or expired token",
         )
 
+    # Anonymous users cost nothing to create, so each one would be a fresh AI quota.
+    if payload.get("is_anonymous"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sign in to use this feature",
+        )
+
     return payload["sub"]

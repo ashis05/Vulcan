@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+PyJWT[crypto]
+httpx
+sqlmodel
+alembic
+psycopg[binary]
+google-genai

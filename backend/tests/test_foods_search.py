@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.auth import get_current_user
+from app.core.rate_limit import RateLimiter
 from app.main import app
 from app.routers import foods
 from app.services import openfoodfacts
@@ -106,3 +107,33 @@ def test_search_skips_off_when_local_is_full(monkeypatch):
     response = client.get("/foods/search", params={"q": "paratha", "limit": 2})
     assert response.status_code == 200
     assert len(response.json()) == 2
+
+
+def test_local_match_escapes_wildcards_and_caps_tokens():
+    match = foods._build_local_match("50%_fat " + "% " * 50)
+    assert match is not None
+    _, params = match
+    assert params["p0"] == "%50\\%\\_fat%"
+    assert len(params) == foods.MAX_TOKENS
+
+
+def test_search_rejects_long_query():
+    _auth()
+    assert client.get("/foods/search", params={"q": "a" * 81}).status_code == 422
+
+
+def test_search_is_rate_limited(monkeypatch):
+    _auth()
+    monkeypatch.setattr(foods, "search_limiter", RateLimiter(max_calls=1, window_seconds=60))
+    monkeypatch.setattr(foods, "_search_local", lambda uid, q, limit: [LOCAL] * limit)
+
+    assert client.get("/foods/search", params={"q": "dal"}).status_code == 200
+    assert client.get("/foods/search", params={"q": "dal"}).status_code == 429
+
+
+def test_rate_limiter_frees_up_after_the_window():
+    limiter = RateLimiter(max_calls=1, window_seconds=60)
+    assert limiter.allow("u", now=100)
+    assert not limiter.allow("u", now=120)
+    assert limiter.allow("other", now=120)
+    assert limiter.allow("u", now=161)

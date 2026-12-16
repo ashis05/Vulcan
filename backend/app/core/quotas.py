@@ -68,17 +68,20 @@ def pacific_today() -> date:
     return datetime.now(PACIFIC).date()
 
 
-def check_once_per_days(user_id: str, feature: str, days: int) -> tuple[bool, date | None]:
-    """Windowed check: at most one successful use per `days`.
+def reserve_once_per_days(
+    user_id: str, feature: str, days: int, usage_day: date
+) -> tuple[bool, date | None]:
+    """Atomically claim the one use allowed per `days`. Returns (allowed, last_used_date).
 
-    Read-only — recording happens via `record_use` so a failed generation doesn't
-    consume the window. Returns (allowed, last_used_date).
+    The advisory lock serialises requests for the same user + feature, so parallel
+    calls can't all pass the check. Give the use back with `release_usage` on failure.
     """
-    if not settings.quota_enabled:
-        return True, None
     engine = create_db_engine()
-    today = pacific_today()
-    with engine.connect() as conn:
+    with engine.begin() as conn:
+        conn.execute(
+            text("select pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"{user_id}:{feature}"},
+        )
         last = conn.execute(
             text(
                 """
@@ -88,19 +91,49 @@ def check_once_per_days(user_id: str, feature: str, days: int) -> tuple[bool, da
             ),
             {"u": user_id, "f": feature},
         ).scalar()
-    if last is not None and (today - last).days < days:
-        return False, last
+        if settings.quota_enabled and last is not None and (usage_day - last).days < days:
+            return False, last
+        conn.execute(
+            text(
+                """
+                insert into public.ai_usage (user_id, usage_date, feature, count)
+                values (cast(:u as uuid), :d, :f, 1)
+                on conflict (user_id, usage_date, feature)
+                do update set count = ai_usage.count + 1, updated_at = now()
+                """
+            ),
+            {"u": user_id, "f": feature, "d": usage_day},
+        )
     return True, last
 
 
-def record_use(user_id: str, feature: str) -> None:
-    """Record a successful use of a windowed feature (increments today's counter)."""
+def register_attempt(user_id: str, feature: str, limit: int) -> bool:
+    """Count an attempt that is never refunded. False → too many attempts today."""
     engine = create_db_engine()
     with engine.begin() as conn:
-        conn.execute(
-        text("select public.increment_ai_usage(cast(:u as uuid), :f, :limit)"),
-        {"u": user_id, "f": feature, "limit": UNLIMITED},
-        )
+        allowed = conn.execute(
+            text("select public.increment_ai_usage(cast(:u as uuid), :f, :limit)"),
+            {"u": user_id, "f": f"{feature}_attempt", "limit": limit},
+        ).scalar()
+    return bool(allowed)
+
+
+def claim_global_request() -> bool:
+    """Count one Gemini request against the app-wide daily cap. False → cap reached."""
+    engine = create_db_engine()
+    with engine.begin() as conn:
+        count = conn.execute(
+            text(
+                """
+                insert into public.ai_global_usage (usage_date, count) values (:d, 1)
+                on conflict (usage_date) do update set count = ai_global_usage.count + 1
+                where ai_global_usage.count < :cap
+                returning count
+                """
+            ),
+            {"d": pacific_today(), "cap": settings.gemini_daily_request_cap},
+        ).scalar()
+    return count is not None
 
 
 def window_resets_at(last_used: date, days: int) -> str:

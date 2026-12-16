@@ -552,6 +552,16 @@ class AiUsage(SQLModel, table=True):
     )
 
 
+class AiGlobalUsage(SQLModel, table=True):
+    """Gemini requests across all users per Pacific day — backend-only (no policies)."""
+
+    __tablename__ = "ai_global_usage"
+    __table_args__ = {"schema": "public"}
+
+    usage_date: date = Field(sa_column=Column(Date, primary_key=True))
+    count: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default=text("0")))
+
+
 class AiCall(SQLModel, table=True):
     """Cost/observability log for every AI call — service-role only (no user read)."""
 
